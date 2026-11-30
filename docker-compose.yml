@@ -10,9 +10,23 @@ services:
       - 80:80
       - 443:443
       - 9000:9000
+    networks:
+      - haproxy-openosp-public
+      - haproxy-openosp-private
 
   proxy-checker:
     image: haproxy:3.2.27
     volumes:
       - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg
+    networks:
+      - haproxy-openosp-public
+      - haproxy-openosp-private
 
+networks:
+  haproxy-openosp-public:
+    driver: bridge
+
+  haproxy-openosp-private:
+    driver: bridge
+    name: haproxy-openosp-private
+    internal: true
