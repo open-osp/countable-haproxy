@@ -7,6 +7,34 @@ CONFIG="haproxy.cfg"
 CONTAINER_CONFIG="/usr/local/etc/haproxy/haproxy.cfg"
 TEMP_CONFIG="/usr/local/etc/haproxy/haproxy_new.cfg"
 BACKUP_CONFIG="haproxy.cfg.$(date +%Y%m%d_%H%M%S).bak"
+CURRENT_CONFIG=".haproxy.current.cfg"
+
+FORCE=false
+
+# Parse arguments
+for arg in "$@"; do
+    case "$arg" in
+        --force|-f)
+            FORCE=true
+            ;;
+        --help|-h)
+            echo "Usage: $0 [--force]"
+            echo ""
+            echo "  --force, -f   Bypass the no-change check and reload even if the"
+            echo "                configuration is identical to the running one."
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: $arg"
+            echo "Usage: $0 [--force]"
+            exit 1
+            ;;
+    esac
+done
+
+# Remove the temporary copy of the running configuration on exit
+cleanup() { rm -f "$CURRENT_CONFIG"; }
+trap cleanup EXIT
 
 echo "Checking HAProxy configuration..."
 
@@ -22,6 +50,24 @@ then
 fi
 
 echo "Configuration is valid."
+
+# Step 1.5: Check whether the running configuration is already identical
+if [ "$FORCE" = false ]; then
+    echo "Checking if configuration has changed..."
+
+    # Fetch the running configuration from the proxy container
+    docker compose cp proxy:"$CONTAINER_CONFIG" "./$CURRENT_CONFIG"
+
+    if diff -q "$CONFIG" "$CURRENT_CONFIG" > /dev/null; then
+        echo "No changes detected: ${CONFIG} is identical to the running configuration."
+        echo "Skipping backup and reload."
+        exit 0
+    fi
+
+    echo "Configuration differs: proceeding with backup and reload."
+else
+    echo "--force set: bypassing the no-change check."
+fi
 
 # Step 2: Backup current running configuration locally
 echo "Backing up current HAProxy configuration to ${BACKUP_CONFIG}..."
