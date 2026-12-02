@@ -4,3 +4,5 @@ docker-compose.override.yml
 *.pem
 *.pem*
 *.bak
+haproxy.cfg.current
+haproxy.cfg.rejected
