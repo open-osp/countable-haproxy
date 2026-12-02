@@ -41,6 +41,7 @@ Usage: reload.sh [--force] [--rollback [FILE]]
                      running, in which case the running configuration is restored. The
                      discarded config is kept in haproxy.cfg.rejected. Backups at or after
                      the restored one are dropped, so repeating --rollback goes further back.
+                     A FILE given without --rollback implies it.
 EOF
 }
 
@@ -69,7 +70,8 @@ while [ $# -gt 0 ]; do
         *)
             # A bare argument is the rollback target, so "reload.sh -r haproxy.cfg.<ts>.bak"
             # and "reload.sh haproxy.cfg.<ts>.bak" both work.
-            if [ "$ROLLBACK" = true ] && [ -z "$ROLLBACK_FILE" ]; then
+            if [ -z "$ROLLBACK_FILE" ]; then
+                ROLLBACK=true
                 ROLLBACK_FILE="$1"
             else
                 echo "Unexpected argument: $1"
@@ -107,10 +109,12 @@ prune_backups() {
 # history instead of handing back the config that was just rejected.
 drop_superseded_backups() {
     local target
-    target="$(basename "$1")"
+    # Only a path already in the ring (no directory component) can be ordered against
+    # the other entries by name; a same-named file from elsewhere says nothing about
+    # the ring's ages, so leave the ring alone.
+    target="${1#./}"
     case "$target" in
         haproxy.cfg.*.bak) ;;
-        # A file outside the ring cannot be ordered against it by name, so leave the ring alone.
         *) return 0 ;;
     esac
     list_backups | while read -r backup; do

@@ -11,6 +11,7 @@ the reload is confirmed.
 ./reload.sh                    # deploy haproxy.cfg, or skip if it is already running
 ./reload.sh --force            # reload even when nothing changed
 ./reload.sh --rollback [FILE]  # go back to a previous config and reload it
+./reload.sh haproxy.cfg.<timestamp>.bak  # shorthand: a bare FILE implies --rollback
 ```
 
 Files the script keeps next to `haproxy.cfg` (all gitignored):
